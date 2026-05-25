@@ -1,0 +1,1665 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mi Organizador Pro</title>
+    <meta name="theme-color" content="#0a0a0a">
+    <style>
+        :root {
+            --cal-primary: #1e3a5f; --cal-accent: #4a90d9; --cal-bg: #0f1f35;
+            --task-primary: #1b5e20; --task-accent: #4caf50; --task-bg: #0d2818;
+            --carr-primary: #7f1d1d; --carr-accent: #ef4444; --carr-bg: #2a0a0a;
+            --vol-primary: #7c2d12; --vol-accent: #f97316; --vol-bg: #2a1005;
+            --text: #e5e7eb; --text-dim: #9ca3af;
+            --card: rgba(255,255,255,0.06); --card-hover: rgba(255,255,255,0.1);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: #0a0a0a; color: var(--text); min-height: 100vh;
+            padding: 10px; transition: background 0.4s;
+            -webkit-font-smoothing: antialiased;
+        }
+        .container { max-width: 1100px; margin: 0 auto; }
+        .app-header {
+            text-align: center; margin-bottom: 15px; padding: 12px;
+            border-radius: 16px; background: linear-gradient(135deg, var(--cal-primary), var(--cal-bg));
+            transition: all 0.4s; position: sticky; top: 0; z-index: 50;
+        }
+        .app-header h1 { font-size: 1.6rem; margin-bottom: 3px; }
+        .app-header p { color: var(--text-dim); font-size: 0.8rem; }
+        .nav {
+            display: flex; gap: 6px; justify-content: center;
+            margin-bottom: 18px; flex-wrap: wrap;
+            position: sticky; top: 70px; z-index: 40; padding: 5px 0;
+        }
+        .nav button {
+            padding: 12px 18px; border: none; border-radius: 12px;
+            cursor: pointer; font-size: 0.9rem; font-weight: 600;
+            transition: all 0.3s; position: relative; overflow: hidden; color: white;
+            min-height: 44px; /* Touch target */
+            touch-action: manipulation;
+        }
+        .nav button::before {
+            content: ''; position: absolute; top:0; left:0; right:0; bottom:0;
+            background: rgba(255,255,255,0); transition: background 0.3s;
+        }
+        .nav button:hover::before { background: rgba(255,255,255,0.15); }
+        .nav button:hover { transform: translateY(-2px); box-shadow: 0 4px 15px rgba(0,0,0,0.3); }
+        .nav button.active { box-shadow: 0 0 20px rgba(255,255,255,0.2); }
+        .btn-cal { background: linear-gradient(135deg, var(--cal-primary), var(--cal-accent)); }
+        .btn-task { background: linear-gradient(135deg, var(--task-primary), var(--task-accent)); }
+        .btn-carr { background: linear-gradient(135deg, var(--carr-primary), var(--carr-accent)); }
+        .btn-vol { background: linear-gradient(135deg, var(--vol-primary), var(--vol-accent)); }
+        .section { display: none; animation: fadeIn 0.4s ease; }
+        .section.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; } }
+
+        /* SYNC BAR */
+        .sync-bar {
+            display: flex; gap: 8px; justify-content: center; margin-bottom: 15px;
+            flex-wrap: wrap;
+        }
+        .sync-bar button {
+            padding: 10px 16px; border: none; border-radius: 10px;
+            cursor: pointer; font-size: 0.85rem; font-weight: 600; color: white;
+            background: linear-gradient(135deg, #4a5568, #2d3748);
+            transition: all 0.2s; min-height: 44px; touch-action: manipulation;
+        }
+        .sync-bar button:hover { filter: brightness(1.2); transform: translateY(-1px); }
+        .file-input-wrapper {
+            position: relative; overflow: hidden; display: inline-block;
+        }
+        .file-input-wrapper input[type=file] {
+            position: absolute; left: 0; top: 0; opacity: 0; cursor: pointer;
+            width: 100%; height: 100%;
+        }
+
+        /* Calendario */
+        .calendar-header {
+            display: flex; justify-content: space-between; align-items: center;
+            margin-bottom: 14px; padding: 0 5px;
+        }
+        .calendar-header button {
+            background: var(--cal-primary); border: none; color: white;
+            padding: 12px 18px; border-radius: 10px; cursor: pointer;
+            font-size: 1.2rem; transition: all 0.2s; min-height: 44px; min-width: 44px;
+            touch-action: manipulation;
+        }
+        .calendar-header button:hover { background: var(--cal-accent); transform: scale(1.05); }
+        .month-year { font-size: 1.3rem; font-weight: bold; color: var(--cal-accent); }
+        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+        .day-label {
+            text-align: center; font-weight: bold; color: var(--cal-accent);
+            padding: 8px 4px; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px;
+        }
+        .day {
+            background: var(--card); border-radius: 10px; min-height: 85px; padding: 6px;
+            cursor: pointer; transition: all 0.25s; position: relative;
+            border: 1px solid rgba(255,255,255,0.05); display: flex; flex-direction: column;
+        }
+        .day:hover { background: var(--card-hover); transform: scale(1.03); border-color: var(--cal-accent); }
+        .day.other-month { opacity: 0.25; pointer-events: none; }
+        .day.today {
+            border: 2px solid var(--cal-accent);
+            background: linear-gradient(135deg, rgba(74,144,217,0.15), rgba(30,58,95,0.3));
+            box-shadow: 0 0 15px rgba(74,144,217,0.2);
+        }
+        .day-number { font-weight: bold; font-size: 0.95rem; margin-bottom: 3px; color: var(--text); }
+        .day-events { flex: 1; display: flex; flex-direction: column; gap: 2px; overflow: hidden; }
+        .day-event {
+            font-size: 0.65rem; padding: 2px 4px; border-radius: 4px;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500;
+        }
+        .ev-carr { background: rgba(239,68,68,0.25); color: #fca5a5; border-left: 2px solid #ef4444; }
+        .ev-vol { background: rgba(249,115,22,0.25); color: #fdba74; border-left: 2px solid #f97316; }
+        .ev-task { background: rgba(76,175,80,0.25); color: #a7f3d0; border-left: 2px solid #4caf50; }
+        .day-task-count {
+            position: absolute; bottom: 3px; right: 4px;
+            font-size: 0.6rem; color: var(--text-dim);
+        }
+        .legend {
+            display: flex; gap: 12px; justify-content: center; margin-top: 12px;
+            flex-wrap: wrap; font-size: 0.75rem;
+        }
+        .legend-item { display: flex; align-items: center; gap: 4px; }
+        .legend-dot { width: 10px; height: 10px; border-radius: 3px; }
+
+        /* Modales */
+        .modal-overlay {
+            display: none; position: fixed; top:0; left:0; width:100%; height:100%;
+            background: rgba(0,0,0,0.9); z-index: 100; justify-content: center; align-items: flex-end;
+            backdrop-filter: blur(5px);
+        }
+        .modal-overlay.open { display: flex; }
+        .modal {
+            background: #111; border-radius: 20px 20px 0 0; padding: 20px;
+            width: 100%; max-width: 600px; max-height: 92vh; overflow-y: auto;
+            border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 -10px 40px rgba(0,0,0,0.5);
+            animation: slideUp 0.3s ease;
+        }
+        @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+        .modal h2 { margin-bottom: 15px; font-size: 1.3rem; }
+        .modal h3 { margin: 18px 0 8px; font-size: 0.95rem; color: var(--text-dim); }
+        .modal input, .modal textarea, .modal select {
+            width: 100%; padding: 14px; margin-bottom: 10px;
+            border-radius: 12px; border: 1px solid #333;
+            background: #1a1a1a; color: var(--text); font-size: 1rem;
+            transition: border-color 0.3s; min-height: 44px;
+        }
+        .modal input:focus, .modal textarea:focus, .modal select:focus { outline: none; border-color: var(--cal-accent); }
+        .modal textarea { min-height: 80px; resize: vertical; }
+        .modal-buttons {
+            display: flex; gap: 10px; justify-content: flex-end; margin-top: 15px;
+            flex-wrap: wrap;
+        }
+        .modal-buttons button {
+            padding: 12px 20px; border: none; border-radius: 12px;
+            cursor: pointer; font-size: 0.95rem; font-weight: 600; transition: all 0.2s;
+            min-height: 44px; touch-action: manipulation; flex: 1;
+        }
+        .btn-save { background: var(--cal-accent); color: white; }
+        .btn-save:hover { filter: brightness(1.2); }
+        .btn-cancel { background: #333; color: var(--text); }
+        .btn-cancel:hover { background: #444; }
+        .btn-delete { background: #991b1b; color: white; }
+        .btn-delete:hover { background: #b91c1c; }
+
+        /* ===== EDITOR DE NOTAS ===== */
+        .notas-modal {
+            max-width: 900px; width: 100%; border-radius: 20px 20px 0 0;
+        }
+        .editor-toolbar {
+            display: flex; gap: 3px; flex-wrap: wrap;
+            padding: 8px; background: #1a1a1a;
+            border-radius: 12px 12px 0 0;
+            border: 1px solid #333; border-bottom: none;
+            overflow-x: auto;
+        }
+        .editor-toolbar button {
+            padding: 8px 10px; border: 1px solid #444; border-radius: 6px;
+            background: #222; color: var(--text); cursor: pointer;
+            font-size: 0.85rem; transition: all 0.2s; min-width: 36px; min-height: 36px;
+            touch-action: manipulation;
+        }
+        .editor-toolbar button:hover { background: #333; border-color: #ef4444; }
+        .editor-toolbar button.active { background: #ef4444; border-color: #ef4444; color: white; }
+        .editor-toolbar .sep {
+            width: 1px; background: #444; margin: 0 3px;
+        }
+        .editor-toolbar select {
+            padding: 8px; border-radius: 6px; border: 1px solid #444;
+            background: #222; color: var(--text); font-size: 0.8rem;
+            cursor: pointer; min-height: 36px;
+        }
+        .editor-toolbar select:focus { outline: none; border-color: #ef4444; }
+        .editor-hoja {
+            background: #f5f5f5; color: #1a1a1a;
+            min-height: 300px; max-height: 55vh; overflow-y: auto;
+            padding: 30px; border-radius: 0 0 12px 12px;
+            border: 1px solid #333; border-top: none;
+            font-family: 'Segoe UI', Georgia, serif; font-size: 1.05rem; line-height: 1.7;
+        }
+        .editor-hoja:focus { outline: none; }
+        .editor-hoja h1 { font-size: 1.8rem; color: #1a1a1a; margin-bottom: 14px; border-bottom: 2px solid #ddd; padding-bottom: 8px; }
+        .editor-hoja h2 { font-size: 1.5rem; color: #2a2a2a; margin: 18px 0 10px; }
+        .editor-hoja h3 { font-size: 1.2rem; color: #3a3a3a; margin: 14px 0 8px; }
+        .editor-hoja p { margin-bottom: 10px; }
+        .editor-hoja ul, .editor-hoja ol { margin: 10px 0 10px 20px; }
+        .editor-hoja li { margin-bottom: 5px; }
+        .editor-hoja blockquote {
+            border-left: 4px solid #ef4444; padding-left: 14px; margin: 14px 0;
+            color: #555; font-style: italic; background: rgba(239,68,68,0.05);
+            padding: 10px 14px; border-radius: 0 8px 8px 0;
+        }
+        .editor-hoja pre {
+            background: #2a2a2a; color: #e5e7eb; padding: 14px; border-radius: 8px;
+            overflow-x: auto; font-family: 'Consolas', monospace; font-size: 0.85rem;
+        }
+        .editor-hoja code {
+            background: #e8e8e8; padding: 2px 5px; border-radius: 4px;
+            font-family: 'Consolas', monospace; font-size: 0.85rem;
+        }
+        .editor-hoja mark { background: #fef3c7; padding: 1px 3px; border-radius: 3px; }
+        .editor-hoja u { text-decoration: underline; text-decoration-color: #ef4444; text-decoration-thickness: 2px; }
+        .editor-hoja table { width: 100%; border-collapse: collapse; margin: 14px 0; }
+        .editor-hoja th, .editor-hoja td { border: 1px solid #ccc; padding: 8px; text-align: left; }
+        .editor-hoja th { background: #e5e7eb; font-weight: 600; }
+
+        /* Tareas - dos columnas */
+        .task-columns {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 15px;
+        }
+        @media (max-width: 700px) { .task-columns { grid-template-columns: 1fr; } }
+        .task-col h3 {
+            margin-bottom: 10px; padding-bottom: 6px;
+            border-bottom: 2px solid; font-size: 1rem;
+        }
+        .task-col.por-hacer h3 { color: var(--task-accent); border-color: var(--task-accent); }
+        .task-col.realizadas h3 { color: #6b7280; border-color: #4b5563; }
+        .task-item {
+            display: flex; align-items: center; gap: 10px;
+            padding: 12px; background: var(--card); border-radius: 12px;
+            margin-bottom: 8px; transition: all 0.2s;
+            border-left: 3px solid transparent;
+        }
+        .task-item:hover { background: var(--card-hover); }
+        .task-item input[type="checkbox"] {
+            width: 22px; height: 22px; cursor: pointer; accent-color: var(--task-accent); flex-shrink: 0;
+        }
+        .task-item .task-info { flex: 1; min-width: 0; }
+        .task-item .task-text { font-size: 0.95rem; word-break: break-word; }
+        .task-item .task-meta {
+            font-size: 0.72rem; color: var(--text-dim); margin-top: 3px;
+            display: flex; gap: 6px; flex-wrap: wrap;
+        }
+        .task-item .task-meta span {
+            background: rgba(255,255,255,0.05); padding: 2px 6px; border-radius: 4px;
+        }
+        .task-item button {
+            background: none; border: none; color: #ef4444;
+            cursor: pointer; font-size: 1.3rem; padding: 6px 10px;
+            border-radius: 8px; transition: background 0.2s; flex-shrink: 0;
+            min-height: 44px; min-width: 44px; touch-action: manipulation;
+        }
+        .task-item button:hover { background: rgba(239,68,68,0.15); }
+
+        /* Add boxes */
+        .add-box {
+            display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap;
+        }
+        .add-box input, .add-box select {
+            padding: 12px; border-radius: 12px; border: 1px solid #333;
+            background: #1a1a1a; color: var(--text); font-size: 0.95rem;
+            min-height: 44px;
+        }
+        .add-box input:focus, .add-box select:focus { outline: none; border-color: var(--task-accent); }
+        .add-box button {
+            padding: 12px 18px; border: none; border-radius: 12px;
+            cursor: pointer; font-size: 0.95rem; font-weight: 600; color: white;
+            transition: all 0.2s; white-space: nowrap; min-height: 44px;
+            touch-action: manipulation;
+        }
+
+        /* Stats */
+        .stats {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 10px; margin-bottom: 20px;
+        }
+        .stat-box {
+            padding: 14px; border-radius: 14px; text-align: center;
+            background: var(--card); border: 1px solid rgba(255,255,255,0.05);
+            transition: transform 0.2s;
+        }
+        .stat-box:hover { transform: translateY(-3px); }
+        .stat-box .number { font-size: 1.8rem; font-weight: bold; }
+        .stat-box .label { color: var(--text-dim); font-size: 0.8rem; margin-top: 3px; }
+
+        /* Cards */
+        .card {
+            background: var(--card); border-radius: 14px; padding: 16px; margin-bottom: 12px;
+            border: 1px solid rgba(255,255,255,0.05); transition: all 0.2s;
+        }
+        .card:hover { background: var(--card-hover); }
+        .card h3 { margin-bottom: 8px; font-size: 1.05rem; }
+        .card p { color: var(--text-dim); font-size: 0.85rem; margin-bottom: 5px; }
+        .progress-bar {
+            background: #222; border-radius: 10px; height: 10px;
+            overflow: hidden; margin-top: 8px;
+        }
+        .progress-fill { height: 100%; border-radius: 10px; transition: width 0.5s ease; }
+
+        /* Carrera */
+        .carr-header {
+            background: linear-gradient(135deg, var(--carr-primary), var(--carr-bg));
+            padding: 16px; border-radius: 16px; margin-bottom: 16px;
+        }
+        .carr-header h2 { color: #fca5a5; margin-bottom: 4px; font-size: 1.3rem; }
+        .carr-header p { color: #b91c1c; font-size: 0.85rem; }
+        .eval-card {
+            background: linear-gradient(135deg, rgba(127,29,29,0.3), rgba(42,10,10,0.5));
+            border-left: 4px solid var(--carr-accent);
+        }
+        .date-badge {
+            display: inline-block; background: var(--carr-accent);
+            color: white; padding: 3px 10px; border-radius: 20px;
+            font-size: 0.75rem; font-weight: 600; margin-bottom: 6px;
+        }
+        .hora-badge {
+            display: inline-block; background: rgba(255,255,255,0.1);
+            color: #fca5a5; padding: 2px 8px; border-radius: 6px;
+            font-size: 0.75rem; margin-left: 5px;
+        }
+        .nota-obj {
+            display: inline-flex; align-items: center; gap: 4px;
+            background: rgba(239,68,68,0.2); padding: 3px 8px;
+            border-radius: 8px; font-size: 0.8rem; color: #fca5a5;
+        }
+        .materia-horarios {
+            display: flex; gap: 5px; flex-wrap: wrap; margin-top: 6px;
+        }
+        .materia-horario-tag {
+            background: rgba(239,68,68,0.15); color: #fca5a5;
+            padding: 3px 8px; border-radius: 8px; font-size: 0.75rem;
+            display: flex; align-items: center; gap: 4px;
+        }
+        .materia-horario-tag button {
+            background: none; border: none; color: #ef4444; cursor: pointer;
+            font-size: 0.85rem; padding: 0; line-height: 1; min-height: 24px; min-width: 24px;
+        }
+        .btn-notas {
+            display: inline-flex; align-items: center; gap: 4px;
+            background: rgba(239,68,68,0.2); color: #fca5a5;
+            padding: 5px 10px; border-radius: 8px; font-size: 0.8rem;
+            cursor: pointer; border: 1px solid rgba(239,68,68,0.3);
+            transition: all 0.2s; margin-top: 6px; min-height: 36px;
+            touch-action: manipulation;
+        }
+        .btn-notas:hover { background: rgba(239,68,68,0.35); transform: translateY(-1px); }
+
+        /* Voley */
+        .vol-header {
+            background: linear-gradient(135deg, var(--vol-primary), var(--vol-bg));
+            padding: 16px; border-radius: 16px; margin-bottom: 16px;
+        }
+        .vol-header h2 { color: #fdba74; margin-bottom: 4px; font-size: 1.3rem; }
+        .vol-header p { color: #c2410c; font-size: 0.85rem; }
+        .vol-card {
+            background: linear-gradient(135deg, rgba(124,45,18,0.3), rgba(42,16,5,0.5));
+            border-left: 4px solid var(--vol-accent);
+        }
+        .tipo-badge {
+            display: inline-block; padding: 2px 8px; border-radius: 6px;
+            font-size: 0.7rem; font-weight: 600; margin-left: 6px;
+        }
+        .tipo-partido { background: rgba(249,115,22,0.3); color: #fdba74; }
+        .tipo-entreno { background: rgba(59,130,246,0.3); color: #93c5fd; }
+        .objetivo-item {
+            display: flex; align-items: center; gap: 10px;
+            padding: 10px 12px; background: var(--card); border-radius: 10px; margin-bottom: 6px;
+        }
+        .objetivo-item input[type="checkbox"] {
+            width: 20px; height: 20px; accent-color: var(--carr-accent); flex-shrink: 0;
+        }
+        .objetivo-item.done { opacity: 0.5; text-decoration: line-through; }
+        .obj-cantidad {
+            display: flex; align-items: center; gap: 5px; margin-left: auto;
+            background: rgba(249,115,22,0.15); padding: 3px 8px;
+            border-radius: 8px; font-size: 0.8rem; color: #fdba74;
+        }
+        .obj-cantidad input {
+            width: 55px; padding: 4px 6px; border-radius: 6px;
+            border: 1px solid #444; background: #1a1a1a; color: white;
+            font-size: 0.8rem; text-align: center; min-height: 32px;
+        }
+        .obj-cantidad select {
+            padding: 4px; border-radius: 6px; border: 1px solid #444;
+            background: #1a1a1a; color: white; font-size: 0.75rem; min-height: 32px;
+        }
+        .salto-section {
+            background: var(--card); border-radius: 16px; padding: 20px;
+            margin-bottom: 20px; border: 1px solid rgba(249,115,22,0.2);
+        }
+        .salto-section h3 { color: #fdba74; margin-bottom: 12px; text-align: center; font-size: 1.1rem; }
+        .salto-valor {
+            text-align: center; font-size: 2.5rem; font-weight: bold;
+            color: #f97316; margin: 12px 0;
+        }
+        .salto-valor small { font-size: 1rem; color: var(--text-dim); }
+        .salto-slider {
+            width: 100%; margin: 12px 0; accent-color: #f97316;
+            min-height: 44px;
+        }
+        .salto-labels {
+            display: flex; justify-content: space-between;
+            color: var(--text-dim); font-size: 0.8rem; margin-top: 4px;
+        }
+
+        /* Horarios del día */
+        .horario-grid {
+            display: grid; grid-template-columns: 50px 1fr; gap: 3px; margin-top: 12px;
+        }
+        .hora-label {
+            padding: 8px 6px; text-align: right; color: var(--text-dim);
+            font-size: 0.75rem; border-right: 1px solid #333; align-self: center;
+        }
+        .hora-slot {
+            padding: 8px 10px; background: rgba(255,255,255,0.03); border-radius: 8px;
+            min-height: 36px; cursor: pointer; transition: all 0.2s;
+            font-size: 0.8rem; color: var(--text-dim); border: 1px solid transparent;
+            display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+        }
+        .hora-slot:hover { background: rgba(255,255,255,0.08); border-color: var(--cal-accent); }
+        .hora-slot .slot-item {
+            padding: 2px 6px; border-radius: 5px; font-size: 0.75rem; font-weight: 500;
+            white-space: nowrap;
+        }
+        .slot-carr { background: rgba(239,68,68,0.2); color: #fca5a5; border: 1px solid rgba(239,68,68,0.3); }
+        .slot-vol { background: rgba(249,115,22,0.2); color: #fdba74; border: 1px solid rgba(249,115,22,0.3); }
+        .slot-task { background: rgba(76,175,80,0.2); color: #a7f3d0; border: 1px solid rgba(76,175,80,0.3); }
+        .slot-manual { background: rgba(74,144,217,0.2); color: #93c5fd; border: 1px solid rgba(74,144,217,0.3); }
+        .slot-empty { color: #555; font-style: italic; }
+
+        .empty-state {
+            text-align: center; color: #555; padding: 30px 15px;
+            font-style: italic; font-size: 0.9rem;
+        }
+
+        /* Mobile specific */
+        @media (max-width: 600px) {
+            body { padding: 6px; }
+            .app-header { padding: 10px; border-radius: 12px; }
+            .app-header h1 { font-size: 1.3rem; }
+            .nav { gap: 4px; top: 60px; }
+            .nav button { padding: 10px 12px; font-size: 0.8rem; border-radius: 10px; }
+            .calendar-grid { gap: 2px; }
+            .day { min-height: 65px; padding: 4px; border-radius: 8px; }
+            .day-number { font-size: 0.8rem; }
+            .day-event { font-size: 0.58rem; padding: 1px 3px; }
+            .month-year { font-size: 1.1rem; }
+            .calendar-header button { padding: 10px 14px; font-size: 1rem; }
+            .stats { grid-template-columns: repeat(3, 1fr); }
+            .stat-box { padding: 10px; }
+            .stat-box .number { font-size: 1.4rem; }
+            .stat-box .label { font-size: 0.7rem; }
+            .add-box input, .add-box select { padding: 10px; font-size: 0.9rem; }
+            .add-box button { padding: 10px 14px; font-size: 0.9rem; }
+            .hora-slot { padding: 6px; font-size: 0.75rem; }
+            .editor-hoja { padding: 16px; min-height: 200px; font-size: 1rem; }
+            .editor-toolbar button { padding: 6px 8px; font-size: 0.75rem; }
+            .modal { padding: 16px; }
+            .modal h2 { font-size: 1.15rem; }
+            .modal input, .modal textarea, .modal select { padding: 12px; font-size: 0.95rem; }
+            .modal-buttons button { padding: 10px 14px; font-size: 0.9rem; }
+            .task-item { padding: 10px; }
+            .task-item .task-text { font-size: 0.9rem; }
+            .card { padding: 12px; }
+            .sync-bar button { padding: 8px 12px; font-size: 0.8rem; }
+        }
+
+        /* iOS safe area */
+        @supports (padding-bottom: env(safe-area-inset-bottom)) {
+            .modal { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+            body { padding-bottom: env(safe-area-inset-bottom); }
+        }
+    </style>
+<base target="_blank">
+</head>
+<body>
+    <div class="container">
+        <div class="app-header" id="appHeader">
+            <h1>📅 Mi Organizador Pro</h1>
+            <p>Calendario · Tareas · Carrera · Voley · Todo en uno</p>
+        </div>
+
+        <!-- SYNC BAR -->
+        <div class="sync-bar">
+            <button onclick="exportarDatos()">💾 Exportar datos</button>
+            <div class="file-input-wrapper">
+                <button>📥 Importar datos</button>
+                <input type="file" id="importFile" accept=".json" onchange="importarDatos(this)">
+            </div>
+            <button onclick="compartirWhatsApp()">📱 Compartir</button>
+        </div>
+
+        <div class="nav">
+            <button class="btn-cal active" onclick="showSection('calendario')">📅 Calendario</button>
+            <button class="btn-task" onclick="showSection('tareas')">✅ Tareas</button>
+            <button class="btn-carr" onclick="showSection('carrera')">🎓 Carrera</button>
+            <button class="btn-vol" onclick="showSection('voley')">🏐 Voley</button>
+        </div>
+
+        <!-- ===== CALENDARIO ===== -->
+        <div id="calendario" class="section active">
+            <div class="calendar-header">
+                <button onclick="changeMonth(-1)">◀</button>
+                <div class="month-year" id="monthYear"></div>
+                <button onclick="changeMonth(1)">▶</button>
+            </div>
+            <div class="calendar-grid" id="calendarGrid"></div>
+            <div class="legend">
+                <div class="legend-item"><div class="legend-dot" style="background:#ef4444"></div> Carrera</div>
+                <div class="legend-item"><div class="legend-dot" style="background:#f97316"></div> Voley</div>
+                <div class="legend-item"><div class="legend-dot" style="background:#4caf50"></div> Tareas</div>
+            </div>
+        </div>
+
+        <!-- ===== TAREAS ===== -->
+        <div id="tareas" class="section">
+            <div class="stats">
+                <div class="stat-box">
+                    <div class="number" style="color:var(--task-accent)" id="totalTasks">0</div>
+                    <div class="label">Total Tareas</div>
+                </div>
+                <div class="stat-box">
+                    <div class="number" style="color:#4ade80" id="doneTasks">0</div>
+                    <div class="label">Realizadas</div>
+                </div>
+                <div class="stat-box">
+                    <div class="number" style="color:#fbbf24" id="pendingTasks">0</div>
+                    <div class="label">Por Hacer</div>
+                </div>
+            </div>
+            <div class="add-box">
+                <input type="text" id="newTaskInput" placeholder="Escribí una nueva tarea..." style="flex:2">
+                <input type="date" id="newTaskFecha">
+                <input type="time" id="newTaskHora" style="width:100px">
+                <button style="background:var(--task-accent)" onclick="addTask()">➕</button>
+            </div>
+            <div class="task-columns">
+                <div class="task-col por-hacer">
+                    <h3>📝 Por Hacer</h3>
+                    <div id="taskListPending"></div>
+                </div>
+                <div class="task-col realizadas">
+                    <h3>✅ Realizadas</h3>
+                    <div id="taskListDone"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===== CARRERA ===== -->
+        <div id="carrera" class="section">
+            <div class="carr-header">
+                <h2>🎓 Mi Carrera</h2>
+                <p>Organizá tus materias, evaluaciones y objetivos</p>
+            </div>
+            <div class="stats">
+                <div class="stat-box">
+                    <div class="number" style="color:#ef4444" id="carrMaterias">0</div>
+                    <div class="label">Materias</div>
+                </div>
+                <div class="stat-box">
+                    <div class="number" style="color:#fca5a5" id="carrEvals">0</div>
+                    <div class="label">Evaluaciones</div>
+                </div>
+                <div class="stat-box">
+                    <div class="number" style="color:#fbbf24" id="carrObjDone">0</div>
+                    <div class="label">Objetivos Logrados</div>
+                </div>
+            </div>
+
+            <h3 style="margin-bottom:10px;color:#fca5a5;font-size:1rem">📚 Materias</h3>
+            <div class="add-box">
+                <input type="text" id="newMateriaInput" placeholder="Nombre de la materia..." style="flex:2">
+                <button style="background:var(--carr-accent)" onclick="addMateria()">➕</button>
+            </div>
+            <div id="materiaList"></div>
+
+            <h3 style="margin:20px 0 10px;color:#fca5a5;font-size:1rem">📝 Evaluaciones</h3>
+            <div class="add-box">
+                <input type="text" id="newEvalNombre" placeholder="Nombre del examen/TP..." style="flex:2">
+                <input type="date" id="newEvalFecha">
+                <input type="time" id="newEvalHora" style="width:100px">
+                <input type="text" id="newEvalNota" placeholder="Nota obj." style="width:80px">
+                <button style="background:var(--carr-accent)" onclick="addEvaluacion()">➕</button>
+            </div>
+            <div id="evalList"></div>
+
+            <h3 style="margin:20px 0 10px;color:#fca5a5;font-size:1rem">🎯 Objetivos de Carrera</h3>
+            <div class="add-box">
+                <input type="text" id="newObjCarrInput" placeholder="Escribí un objetivo..." onkeypress="if(event.key==='Enter')addObjCarr()">
+                <button style="background:var(--carr-accent)" onclick="addObjCarr()">➕</button>
+            </div>
+            <div id="objCarrList"></div>
+        </div>
+
+        <!-- ===== VOLEY ===== -->
+        <div id="voley" class="section">
+            <div class="vol-header">
+                <h2>🏐 Mi Voley</h2>
+                <p>Partidos, entrenos y objetivos deportivos</p>
+            </div>
+            <div class="stats">
+                <div class="stat-box">
+                    <div class="number" style="color:#f97316" id="volPartidos">0</div>
+                    <div class="label">Partidos</div>
+                </div>
+                <div class="stat-box">
+                    <div class="number" style="color:#fdba74" id="volEntrenos">0</div>
+                    <div class="label">Entrenos</div>
+                </div>
+                <div class="stat-box">
+                    <div class="number" style="color:#fbbf24" id="volObjDone">0</div>
+                    <div class="label">Objetivos Logrados</div>
+                </div>
+            </div>
+
+            <div class="salto-section">
+                <h3>🏃‍♂️ Salto Vertical</h3>
+                <div class="salto-valor" id="saltoValor">2.50 <small>mts</small></div>
+                <input type="range" id="saltoSlider" class="salto-slider" min="200" max="400" value="250"
+                       oninput="updateSalto(this.value)">
+                <div class="salto-labels">
+                    <span>2.00 mts</span>
+                    <span>3.00 mts</span>
+                    <span>4.00 mts</span>
+                </div>
+            </div>
+
+            <h3 style="margin-bottom:10px;color:#fdba74;font-size:1rem">📅 Partidos y Entrenos</h3>
+            <div class="add-box">
+                <input type="text" id="newVolEvento" placeholder="Descripción..." style="flex:2">
+                <input type="date" id="newVolFecha">
+                <input type="time" id="newVolHora" style="width:100px">
+                <select id="newVolTipo" style="width:100px">
+                    <option value="partido">Partido</option>
+                    <option value="entreno">Entreno</option>
+                </select>
+                <button style="background:var(--vol-accent)" onclick="addVolEvento()">➕</button>
+            </div>
+            <div id="volEventList"></div>
+
+            <h3 style="margin:20px 0 10px;color:#fdba74;font-size:1rem">🎯 Objetivos y Progresos</h3>
+            <div class="add-box">
+                <input type="text" id="newObjVolInput" placeholder="Escribí un objetivo deportivo..." style="flex:2">
+                <input type="number" id="newObjVolValor" placeholder="Valor" style="width:80px">
+                <select id="newObjVolUnidad" style="width:80px">
+                    <option value="kg">kg</option>
+                    <option value="mts">mts</option>
+                </select>
+                <button style="background:var(--vol-accent)" onclick="addObjVol()">➕</button>
+            </div>
+            <div id="objVolList"></div>
+        </div>
+    </div>
+
+    <!-- ===== MODAL DÍA ===== -->
+    <div class="modal-overlay" id="dayModal">
+        <div class="modal">
+            <h2 id="modalTitle" style="color:var(--cal-accent)">📅 Día</h2>
+            <h3>⏰ Programación del Día</h3>
+            <div class="horario-grid" id="horarioGrid"></div>
+
+            <h3>✅ Tareas del Día</h3>
+            <div id="dayTasks"></div>
+            <div style="margin-top:10px;">
+                <input type="text" id="dayTaskInput" placeholder="Nueva tarea para este día..." onkeypress="if(event.key==='Enter')addDayTask()">
+            </div>
+            <div class="modal-buttons">
+                <button class="btn-cancel" onclick="closeModal()">Cerrar</button>
+                <button class="btn-save" onclick="addDayTask()">Agregar Tarea</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== MODAL MATERIA ===== -->
+    <div class="modal-overlay" id="materiaModal">
+        <div class="modal">
+            <h2 id="materiaModalTitle" style="color:#ef4444">🎓 Materia</h2>
+            <input type="text" id="materiaProfesor" placeholder="Profesor/a...">
+            <input type="text" id="materiaHorario" placeholder="Horario descriptivo (ej: Lun y Mié 18-20)...">
+            <div style="margin-bottom:10px;">
+                <label style="color:var(--text-dim);font-size:0.9rem">Progreso: <span id="progVal">0</span>%</label>
+                <input type="range" id="materiaProgreso" min="0" max="100" value="0"
+                       style="width:100%;margin-top:5px;accent-color:#ef4444"
+                       oninput="document.getElementById('progVal').textContent=this.value">
+            </div>
+            <h3 style="margin:12px 0 6px;color:#fca5a5;font-size:0.95rem">📅 Días y Horarios de Cursado</h3>
+            <div style="display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;">
+                <select id="materiaDia" style="width:110px">
+                    <option value="Lunes">Lunes</option>
+                    <option value="Martes">Martes</option>
+                    <option value="Miércoles">Miércoles</option>
+                    <option value="Jueves">Jueves</option>
+                    <option value="Viernes">Viernes</option>
+                    <option value="Sábado">Sábado</option>
+                    <option value="Domingo">Domingo</option>
+                </select>
+                <input type="time" id="materiaHoraInicio" style="width:95px">
+                <input type="time" id="materiaHoraFin" style="width:95px">
+                <button class="btn-save" style="background:#ef4444;padding:8px 14px;" onclick="addMateriaHorario()">➕</button>
+            </div>
+            <div id="materiaHorariosList" style="margin-bottom:12px;"></div>
+            <div class="modal-buttons">
+                <button class="btn-delete" onclick="deleteMateria()">🗑️ Borrar</button>
+                <button class="btn-cancel" onclick="closeMateriaModal()">Cancelar</button>
+                <button class="btn-save" style="background:#ef4444" onclick="saveMateria()">💾 Guardar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== MODAL HORARIO ===== -->
+    <div class="modal-overlay" id="horarioModal">
+        <div class="modal">
+            <h2 id="horarioModalTitle" style="color:var(--cal-accent)">⏰ Programar Hora</h2>
+            <p id="horarioModalSubtitle" style="color:var(--text-dim);margin-bottom:12px"></p>
+            <input type="text" id="horarioActividad" placeholder="¿Qué hacés a esta hora? (ej: Matemática, Entreno, etc)">
+            <select id="horarioCategoria" style="margin-bottom:10px;">
+                <option value="general">General</option>
+                <option value="carrera">Carrera</option>
+                <option value="voley">Voley</option>
+            </select>
+            <div class="modal-buttons">
+                <button class="btn-delete" onclick="deleteHorario()">🗑️ Borrar</button>
+                <button class="btn-cancel" onclick="closeHorarioModal()">Cancelar</button>
+                <button class="btn-save" onclick="saveHorario()">💾 Guardar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== MODAL NOTAS MATERIA - EDITOR RICO ===== -->
+    <div class="modal-overlay" id="notasModal">
+        <div class="modal notas-modal">
+            <h2 id="notasModalTitle" style="color:#ef4444;margin-bottom:8px">📝 Apuntes</h2>
+
+            <div class="editor-toolbar">
+                <select onchange="execCmd('formatBlock', this.value); this.value=''" style="min-height:36px;">
+                    <option value="">Estilo</option>
+                    <option value="P">Párrafo</option>
+                    <option value="H1">Título 1</option>
+                    <option value="H2">Título 2</option>
+                    <option value="H3">Título 3</option>
+                    <option value="BLOCKQUOTE">Cita</option>
+                    <option value="PRE">Código</option>
+                </select>
+                <div class="sep"></div>
+                <button onclick="execCmd('bold')" title="Negrita"><b>B</b></button>
+                <button onclick="execCmd('italic')" title="Cursiva"><i>I</i></button>
+                <button onclick="execCmd('underline')" title="Subrayado"><u>U</u></button>
+                <button onclick="execCmd('strikeThrough')" title="Tachado"><s>S</s></button>
+                <div class="sep"></div>
+                <button onclick="execCmd('foreColor', '#ef4444')" title="Rojo" style="color:#ef4444">A</button>
+                <button onclick="execCmd('foreColor', '#4caf50')" title="Verde" style="color:#4caf50">A</button>
+                <button onclick="execCmd('foreColor', '#4a90d9')" title="Azul" style="color:#4a90d9">A</button>
+                <button onclick="execCmd('foreColor', '#f97316')" title="Naranja" style="color:#f97316">A</button>
+                <button onclick="execCmd('foreColor', '#1a1a1a')" title="Negro" style="color:#1a1a1a">A</button>
+                <div class="sep"></div>
+                <button onclick="execCmd('hiliteColor', '#fef3c7')" title="Resaltar amarillo" style="background:#fef3c7;color:#1a1a1a">🖍️</button>
+                <button onclick="execCmd('hiliteColor', '#dbeafe')" title="Resaltar azul" style="background:#dbeafe;color:#1a1a1a">🖍️</button>
+                <button onclick="execCmd('hiliteColor', '#fce7f3')" title="Resaltar rosa" style="background:#fce7f3;color:#1a1a1a">🖍️</button>
+                <button onclick="execCmd('hiliteColor', 'transparent')" title="Quitar resaltado">✕</button>
+                <div class="sep"></div>
+                <button onclick="execCmd('insertUnorderedList')" title="Lista con viñetas">• Lista</button>
+                <button onclick="execCmd('insertOrderedList')" title="Lista numerada">1. Lista</button>
+                <div class="sep"></div>
+                <button onclick="execCmd('justifyLeft')" title="Alinear izquierda">⬅️</button>
+                <button onclick="execCmd('justifyCenter')" title="Centrar">⬆️</button>
+                <button onclick="execCmd('justifyRight')" title="Alinear derecha">➡️</button>
+                <div class="sep"></div>
+                <button onclick="execCmd('undo')" title="Deshacer">↩️</button>
+                <button onclick="execCmd('redo')" title="Rehacer">↪️</button>
+                <button onclick="execCmd('removeFormat')" title="Quitar formato">🧹</button>
+            </div>
+
+            <div class="editor-hoja" id="editorNotas" contenteditable="true"
+                 placeholder="Escribí tus apuntes aquí..."></div>
+
+            <div class="modal-buttons" style="margin-top:12px">
+                <button class="btn-cancel" onclick="closeNotasModal()">Cerrar</button>
+                <button class="btn-save" style="background:#ef4444" onclick="saveNotasMateria()">💾 Guardar Apuntes</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+
+        let currentDate = new Date();
+        let selectedDate = null;
+        let selectedMateria = null;
+        let selectedHora = null;
+        let selectedDayOfWeek = null;
+        let notasMateriaIndex = null;
+
+        function getData() {
+            const data = localStorage.getItem('organizador_pro_v5');
+            if(data) return JSON.parse(data);
+            return {
+                tasks: [],
+                dayTasks: {},
+                dayHorarios: {},
+                materias: [],
+                evaluaciones: [],
+                objCarrera: [],
+                volEventos: [],
+                objVoley: [],
+                salto: 2.50
+            };
+        }
+        function saveData(data) {
+            localStorage.setItem('organizador_pro_v5', JSON.stringify(data));
+        }
+
+        // ===== EXPORTAR / IMPORTAR =====
+        function exportarDatos() {
+            const data = getData();
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'organizador_backup_' + new Date().toISOString().slice(0,10) + '.json';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            alert('💾 Datos exportados! Guardá el archivo .JSON y pasalo al otro dispositivo.');
+        }
+
+        function importarDatos(input) {
+            const file = input.files[0];
+            if(!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if(confirm('⚠️ Esto va a reemplazar todos tus datos actuales. ¿Seguro?')) {
+                        saveData(data);
+                        alert('✅ Datos importados correctamente!');
+                        location.reload();
+                    }
+                } catch(err) {
+                    alert('❌ Error al leer el archivo. Asegurate de que sea un backup válido.');
+                }
+            };
+            reader.readAsText(file);
+            input.value = '';
+        }
+
+        function compartirWhatsApp() {
+            const data = getData();
+            const resumen = [];
+            resumen.push('*📅 Mi Organizador Pro - Resumen*');
+            resumen.push('');
+            resumen.push('✅ Tareas: ' + data.tasks.filter(t=>t.done).length + '/' + data.tasks.length);
+            resumen.push('🎓 Materias: ' + data.materias.length);
+            resumen.push('📝 Evaluaciones: ' + data.evaluaciones.length);
+            resumen.push('🏐 Voley: ' + data.volEventos.length + ' eventos');
+            resumen.push('');
+            const proxEvals = [...data.evaluaciones].sort((a,b)=>new Date(a.fecha)-new Date(b.fecha)).slice(0,3);
+            if(proxEvals.length) {
+                resumen.push('*Próximas evaluaciones:*');
+                proxEvals.forEach(e => {
+                    const [y,m,d] = e.fecha.split('-');
+                    resumen.push('📚 ' + e.nombre + ' - ' + d + '/' + (parseInt(m)+1) + '/' + y);
+                });
+            }
+            const text = encodeURIComponent(resumen.join('\n'));
+            window.open('https://wa.me/?text=' + text, '_blank');
+        }
+
+        const themes = {
+            calendario: { bg: '#0a0a0a', header: 'linear-gradient(135deg, #1e3a5f, #0f1f35)' },
+            tareas: { bg: '#0a0f0a', header: 'linear-gradient(135deg, #1b5e20, #0d2818)' },
+            carrera: { bg: '#0a0505', header: 'linear-gradient(135deg, #7f1d1d, #2a0a0a)' },
+            voley: { bg: '#0a0705', header: 'linear-gradient(135deg, #7c2d12, #2a1005)' }
+        };
+
+        function showSection(id) {
+            document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+            document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            event.target.classList.add('active');
+            const theme = themes[id];
+            document.body.style.background = theme.bg;
+            document.getElementById('appHeader').style.background = theme.header;
+            if(id === 'tareas') renderTasks();
+            if(id === 'carrera') renderCarrera();
+            if(id === 'voley') renderVoley();
+            if(id === 'calendario') renderCalendar();
+        }
+
+        // ===== CALENDARIO =====
+        function changeMonth(delta) {
+            currentDate.setMonth(currentDate.getMonth() + delta);
+            renderCalendar();
+        }
+
+        function renderCalendar() {
+            const year = currentDate.getFullYear();
+            const month = currentDate.getMonth();
+            const firstDay = new Date(year, month, 1).getDay();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            const monthNames = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+            const dayNames = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+            const data = getData();
+
+            document.getElementById('monthYear').textContent = `${monthNames[month]} ${year}`;
+
+            let html = '';
+            dayNames.forEach(d => html += `<div class="day-label">${d}</div>`);
+
+            const prevDays = new Date(year, month, 0).getDate();
+            for(let i = firstDay - 1; i >= 0; i--) {
+                html += `<div class="day other-month"><div class="day-number">${prevDays - i}</div></div>`;
+            }
+
+            const today = new Date();
+            for(let day = 1; day <= daysInMonth; day++) {
+                const isToday = today.getDate() === day && today.getMonth() === month && today.getFullYear() === year;
+                const dateKey = `${year}-${month}-${day}`;
+
+                const dayTasks = data.dayTasks[dateKey] || [];
+                const evals = data.evaluaciones.filter(e => e.fecha === dateKey);
+                const volEvents = data.volEventos.filter(e => e.fecha === dateKey);
+                const tasksConFecha = data.tasks.filter(t => t.fecha === dateKey);
+
+                let eventsHtml = '';
+                evals.slice(0, 2).forEach(e => {
+                    const horaStr = e.hora ? ` ${e.hora}` : '';
+                    eventsHtml += `<div class="day-event ev-carr">📚 ${e.nombre}${horaStr}</div>`;
+                });
+                volEvents.slice(0, 2).forEach(e => {
+                    const icon = e.tipo === 'partido' ? '🏐' : '💪';
+                    const horaStr = e.hora ? ` ${e.hora}` : '';
+                    eventsHtml += `<div class="day-event ev-vol">${icon} ${e.nombre}${horaStr}</div>`;
+                });
+                const allTasks = [...dayTasks, ...tasksConFecha];
+                if(allTasks.length > 0) {
+                    eventsHtml += `<div class="day-event ev-task">✅ ${allTasks.length} tarea${allTasks.length>1?'s':''}</div>`;
+                }
+
+                const diaSemana = new Date(year, month, day).getDay();
+                const diasNombres = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+                const diaNombre = diasNombres[diaSemana];
+                data.materias.forEach(m => {
+                    (m.horarios || []).forEach(h => {
+                        if(h.dia === diaNombre) {
+                            eventsHtml += `<div class="day-event ev-carr">🎓 ${m.nombre} ${h.inicio}-${h.fin}</div>`;
+                        }
+                    });
+                });
+
+                const totalEvents = evals.length + volEvents.length + allTasks.length;
+                const countBadge = totalEvents > 3 ? `<span class="day-task-count">+${totalEvents - 3} más</span>` : '';
+
+                html += `<div class="day ${isToday ? 'today' : ''}" onclick="openDayModal('${dateKey}', ${day}, ${month}, ${year})">
+                    <div class="day-number">${day}</div>
+                    <div class="day-events">${eventsHtml}</div>
+                    ${countBadge}
+                </div>`;
+            }
+
+            const totalCells = firstDay + daysInMonth;
+            const remaining = 42 - totalCells;
+            for(let i = 1; i <= remaining; i++) {
+                html += `<div class="day other-month"><div class="day-number">${i}</div></div>`;
+            }
+            document.getElementById('calendarGrid').innerHTML = html;
+        }
+
+        // ===== MODAL DÍA =====
+        function openDayModal(dateKey, day, month, year) {
+            selectedDate = dateKey;
+            const monthNames = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+            document.getElementById('modalTitle').textContent = `📅 ${day} de ${monthNames[month]} ${year}`;
+
+            const diaSemana = new Date(year, month, day).getDay();
+            const diasNombres = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+            selectedDayOfWeek = diasNombres[diaSemana];
+
+            renderHorarioGrid();
+            renderDayTasks();
+            document.getElementById('dayModal').classList.add('open');
+            setTimeout(() => document.getElementById('dayTaskInput').focus(), 100);
+        }
+
+        function closeModal() {
+            document.getElementById('dayModal').classList.remove('open');
+            selectedDate = null;
+            selectedDayOfWeek = null;
+            renderCalendar();
+        }
+
+        function renderHorarioGrid() {
+            const data = getData();
+            const horariosManuales = data.dayHorarios[selectedDate] || {};
+            const actividadesPorHora = {};
+            for(let h = 6; h <= 23; h++) actividadesPorHora[h] = [];
+
+            for(let h = 6; h <= 23; h++) {
+                if(horariosManuales[h]) {
+                    actividadesPorHora[h].push({
+                        texto: horariosManuales[h].actividad,
+                        clase: 'slot-manual',
+                        categoria: horariosManuales[h].categoria
+                    });
+                }
+            }
+
+            data.materias.forEach(m => {
+                (m.horarios || []).forEach(h => {
+                    if(h.dia === selectedDayOfWeek) {
+                        const inicio = parseInt(h.inicio.split(':')[0]);
+                        const fin = parseInt(h.fin.split(':')[0]);
+                        for(let hr = inicio; hr < fin; hr++) {
+                            if(hr >= 6 && hr <= 23) {
+                                actividadesPorHora[hr].push({
+                                    texto: `🎓 ${m.nombre}`,
+                                    clase: 'slot-carr'
+                                });
+                            }
+                        }
+                    }
+                });
+            });
+
+            data.evaluaciones.forEach(e => {
+                if(e.fecha === selectedDate && e.hora) {
+                    const hr = parseInt(e.hora.split(':')[0]);
+                    if(hr >= 6 && hr <= 23) {
+                        actividadesPorHora[hr].push({
+                            texto: `📚 ${e.nombre}`,
+                            clase: 'slot-carr'
+                        });
+                    }
+                }
+            });
+
+            data.volEventos.forEach(e => {
+                if(e.fecha === selectedDate && e.hora) {
+                    const hr = parseInt(e.hora.split(':')[0]);
+                    if(hr >= 6 && hr <= 23) {
+                        const icon = e.tipo === 'partido' ? '🏐' : '💪';
+                        actividadesPorHora[hr].push({
+                            texto: `${icon} ${e.nombre}`,
+                            clase: 'slot-vol'
+                        });
+                    }
+                }
+            });
+
+            data.tasks.forEach(t => {
+                if(t.fecha === selectedDate && t.hora) {
+                    const hr = parseInt(t.hora.split(':')[0]);
+                    if(hr >= 6 && hr <= 23) {
+                        actividadesPorHora[hr].push({
+                            texto: `✅ ${t.text}`,
+                            clase: 'slot-task'
+                        });
+                    }
+                }
+            });
+
+            let html = '';
+            for(let h = 6; h <= 23; h++) {
+                const horaStr = `${h.toString().padStart(2,'0')}:00`;
+                const acts = actividadesPorHora[h];
+                let contenido = '';
+                if(acts.length === 0) {
+                    contenido = '<span class="slot-empty">—</span>';
+                } else {
+                    contenido = acts.map(a => `<span class="slot-item ${a.clase}">${a.texto}</span>`).join('');
+                }
+                html += `<div class="hora-label">${horaStr}</div>
+                    <div class="hora-slot" onclick="openHorarioModal(${h})">${contenido}</div>`;
+            }
+            document.getElementById('horarioGrid').innerHTML = html;
+        }
+
+        function openHorarioModal(hora) {
+            selectedHora = hora;
+            const data = getData();
+            const act = (data.dayHorarios[selectedDate] || {})[hora];
+            document.getElementById('horarioModalTitle').textContent = `⏰ ${hora.toString().padStart(2,'0')}:00 hs`;
+            document.getElementById('horarioModalSubtitle').textContent = selectedDate;
+            document.getElementById('horarioActividad').value = act ? act.actividad : '';
+            document.getElementById('horarioCategoria').value = act ? act.categoria : 'general';
+            document.getElementById('horarioModal').classList.add('open');
+        }
+        function closeHorarioModal() {
+            document.getElementById('horarioModal').classList.remove('open');
+            selectedHora = null;
+        }
+        function saveHorario() {
+            const actividad = document.getElementById('horarioActividad').value.trim();
+            const categoria = document.getElementById('horarioCategoria').value;
+            const data = getData();
+            if(!data.dayHorarios[selectedDate]) data.dayHorarios[selectedDate] = {};
+            if(actividad) {
+                data.dayHorarios[selectedDate][selectedHora] = { actividad, categoria };
+            } else {
+                delete data.dayHorarios[selectedDate][selectedHora];
+            }
+            saveData(data);
+            closeHorarioModal();
+            renderHorarioGrid();
+        }
+        function deleteHorario() {
+            const data = getData();
+            if(data.dayHorarios[selectedDate]) delete data.dayHorarios[selectedDate][selectedHora];
+            saveData(data);
+            closeHorarioModal();
+            renderHorarioGrid();
+        }
+
+        function renderDayTasks() {
+            const data = getData();
+            const daySpecific = data.dayTasks[selectedDate] || [];
+            const generalNoHora = data.tasks.filter(t => t.fecha === selectedDate && !t.hora);
+            const all = [
+                ...daySpecific.map(t => ({...t, source: 'day'})),
+                ...generalNoHora.map((t, idx) => ({...t, source: 'general', gIndex: data.tasks.indexOf(t)}))
+            ];
+
+            const container = document.getElementById('dayTasks');
+            if(all.length === 0) {
+                container.innerHTML = '<div class="empty-state" style="padding:16px">No hay tareas sin horario para este día.</div>';
+                return;
+            }
+            container.innerHTML = all.map((t, i) => {
+                const onclick = t.source === 'day'
+                    ? `toggleDayTask(${i})`
+                    : `toggleGeneralTaskNoHora(${t.gIndex})`;
+                const ondel = t.source === 'day'
+                    ? `deleteDayTask(${i})`
+                    : `deleteGeneralTaskNoHora(${t.gIndex})`;
+                return `
+                <div class="task-item ${t.done ? 'done' : ''}">
+                    <input type="checkbox" ${t.done ? 'checked' : ''} onchange="${onclick}">
+                    <span>${t.text}</span>
+                    <button onclick="${ondel}">✕</button>
+                </div>
+            `}).join('');
+        }
+
+        function addDayTask() {
+            const input = document.getElementById('dayTaskInput');
+            const text = input.value.trim();
+            if(!text) return;
+            const data = getData();
+            if(!data.dayTasks[selectedDate]) data.dayTasks[selectedDate] = [];
+            data.dayTasks[selectedDate].push({ text, done: false });
+            saveData(data);
+            input.value = '';
+            renderDayTasks();
+            renderHorarioGrid();
+        }
+        function toggleDayTask(index) {
+            const data = getData();
+            data.dayTasks[selectedDate][index].done = !data.dayTasks[selectedDate][index].done;
+            saveData(data);
+            renderDayTasks();
+        }
+        function deleteDayTask(index) {
+            const data = getData();
+            data.dayTasks[selectedDate].splice(index, 1);
+            if(data.dayTasks[selectedDate].length === 0) delete data.dayTasks[selectedDate];
+            saveData(data);
+            renderDayTasks();
+        }
+        function toggleGeneralTaskNoHora(index) {
+            const data = getData();
+            data.tasks[index].done = !data.tasks[index].done;
+            saveData(data);
+            renderDayTasks();
+            renderTasks();
+        }
+        function deleteGeneralTaskNoHora(index) {
+            const data = getData();
+            data.tasks.splice(index, 1);
+            saveData(data);
+            renderDayTasks();
+            renderTasks();
+        }
+
+        // ===== TAREAS GENERALES =====
+        function addTask() {
+            const text = document.getElementById('newTaskInput').value.trim();
+            const fechaVal = document.getElementById('newTaskFecha').value;
+            const horaVal = document.getElementById('newTaskHora').value;
+            if(!text) return;
+
+            let fecha = '';
+            if(fechaVal) {
+                const [y, m, d] = fechaVal.split('-');
+                fecha = `${y}-${parseInt(m)-1}-${d}`;
+            }
+
+            const data = getData();
+            data.tasks.push({ text, done: false, fecha, hora: horaVal, created: Date.now() });
+            saveData(data);
+            document.getElementById('newTaskInput').value = '';
+            document.getElementById('newTaskFecha').value = '';
+            document.getElementById('newTaskHora').value = '';
+            renderTasks();
+            renderCalendar();
+        }
+
+        function renderTasks() {
+            const data = getData();
+            const pending = data.tasks.filter(t => !t.done);
+            const done = data.tasks.filter(t => t.done);
+
+            document.getElementById('totalTasks').textContent = data.tasks.length;
+            document.getElementById('doneTasks').textContent = done.length;
+            document.getElementById('pendingTasks').textContent = pending.length;
+
+            const pendingList = document.getElementById('taskListPending');
+            const doneList = document.getElementById('taskListDone');
+
+            if(pending.length === 0) {
+                pendingList.innerHTML = '<div class="empty-state" style="padding:16px;font-size:0.85rem">No hay tareas pendientes.</div>';
+            } else {
+                pendingList.innerHTML = pending.map((t, i) => renderTaskItem(t, i, data.tasks.indexOf(t))).join('');
+            }
+
+            if(done.length === 0) {
+                doneList.innerHTML = '<div class="empty-state" style="padding:16px;font-size:0.85rem">Todavía no completaste ninguna.</div>';
+            } else {
+                doneList.innerHTML = done.map((t, i) => renderTaskItem(t, i, data.tasks.indexOf(t))).join('');
+            }
+        }
+
+        function renderTaskItem(t, displayIndex, originalIndex) {
+            let meta = '';
+            if(t.fecha || t.hora) {
+                let parts = [];
+                if(t.fecha) {
+                    const [y, m, d] = t.fecha.split('-');
+                    parts.push(`📅 ${d}/${parseInt(m)+1}/${y}`);
+                }
+                if(t.hora) parts.push(`🕐 ${t.hora}`);
+                meta = `<div class="task-meta">${parts.map(p => `<span>${p}</span>`).join('')}</div>`;
+            }
+            return `
+                <div class="task-item ${t.done ? 'done' : ''}">
+                    <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTask(${originalIndex})">
+                    <div class="task-info">
+                        <div class="task-text">${t.text}</div>
+                        ${meta}
+                    </div>
+                    <button onclick="deleteTask(${originalIndex})">✕</button>
+                </div>
+            `;
+        }
+
+        function toggleTask(index) {
+            const data = getData();
+            data.tasks[index].done = !data.tasks[index].done;
+            saveData(data);
+            renderTasks();
+        }
+        function deleteTask(index) {
+            const data = getData();
+            data.tasks.splice(index, 1);
+            saveData(data);
+            renderTasks();
+        }
+
+        // ===== CARRERA =====
+        function addMateria() {
+            const input = document.getElementById('newMateriaInput');
+            const nombre = input.value.trim();
+            if(!nombre) return;
+            const data = getData();
+            data.materias.push({ nombre, profesor: '', horario: '', notas: '', progreso: 0, horarios: [] });
+            saveData(data);
+            input.value = '';
+            renderCarrera();
+        }
+
+        function renderCarrera() {
+            const data = getData();
+            document.getElementById('carrMaterias').textContent = data.materias.length;
+            document.getElementById('carrEvals').textContent = data.evaluaciones.length;
+            document.getElementById('carrObjDone').textContent = data.objCarrera.filter(o => o.done).length;
+
+            const mList = document.getElementById('materiaList');
+            if(data.materias.length === 0) {
+                mList.innerHTML = '<div class="empty-state">No hay materias cargadas.</div>';
+            } else {
+                mList.innerHTML = data.materias.map((m, i) => {
+                    let horariosHtml = '';
+                    if(m.horarios && m.horarios.length > 0) {
+                        horariosHtml = `<div class="materia-horarios">${m.horarios.map((h, hi) => `
+                            <span class="materia-horario-tag">${h.dia} ${h.inicio}-${h.fin}</span>
+                        `).join('')}</div>`;
+                    }
+                    return `
+                    <div class="card eval-card" onclick="openMateriaModal(${i})" style="cursor:pointer;">
+                        <h3>${m.nombre}</h3>
+                        ${m.profesor ? `<p>👨‍🏫 ${m.profesor}</p>` : ''}
+                        ${m.horario ? `<p>🕐 ${m.horario}</p>` : ''}
+                        <div class="btn-notas" onclick="event.stopPropagation(); openNotasModal(${i})">📝 Apuntes ${m.notas && m.notas.trim() ? '✓' : ''}</div>
+                        ${horariosHtml}
+                        <div style="display:flex; align-items:center; gap:10px; margin-top:6px;">
+                            <div class="progress-bar" style="flex:1;">
+                                <div class="progress-fill" style="width:${m.progreso}%;background:#ef4444"></div>
+                            </div>
+                            <span style="font-size:0.8rem; color:#aaa;">${m.progreso}%</span>
+                        </div>
+                    </div>
+                `}).join('');
+            }
+
+            const eList = document.getElementById('evalList');
+            if(data.evaluaciones.length === 0) {
+                eList.innerHTML = '<div class="empty-state">No hay evaluaciones programadas.</div>';
+            } else {
+                const sorted = [...data.evaluaciones].sort((a, b) => new Date(a.fecha) - new Date(b.fecha));
+                eList.innerHTML = sorted.map((e, i) => {
+                    const originalIndex = data.evaluaciones.indexOf(e);
+                    const [y, m, d] = e.fecha.split('-');
+                    const fechaStr = `${d}/${parseInt(m)+1}/${y}`;
+                    const horaBadge = e.hora ? `<span class="hora-badge">🕐 ${e.hora}</span>` : '';
+                    return `
+                    <div class="card eval-card">
+                        <div style="display:flex;justify-content:space-between;align-items:start;">
+                            <div>
+                                <span class="date-badge">📅 ${fechaStr}</span>${horaBadge}
+                                <h3 style="margin-top:4px">${e.nombre}</h3>
+                            </div>
+                            <button onclick="deleteEval(${originalIndex})" style="background:none;border:none;color:#ef4444;cursor:pointer;font-size:1.2rem;min-height:44px;min-width:44px;">✕</button>
+                        </div>
+                        ${e.notaObj ? `<p style="margin-top:6px"><span class="nota-obj">🎯 Nota objetivo: ${e.notaObj}</span></p>` : ''}
+                    </div>
+                `}).join('');
+            }
+
+            const oList = document.getElementById('objCarrList');
+            if(data.objCarrera.length === 0) {
+                oList.innerHTML = '<div class="empty-state">No hay objetivos de carrera.</div>';
+            } else {
+                oList.innerHTML = data.objCarrera.map((o, i) => `
+                    <div class="objetivo-item ${o.done ? 'done' : ''}">
+                        <input type="checkbox" ${o.done ? 'checked' : ''} onchange="toggleObjCarr(${i})">
+                        <span>${o.text}</span>
+                        <button onclick="deleteObjCarr(${i})" style="background:none;border:none;color:#ef4444;cursor:pointer;margin-left:auto;min-height:36px;min-width:36px;">✕</button>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function addEvaluacion() {
+            const nombre = document.getElementById('newEvalNombre').value.trim();
+            const fecha = document.getElementById('newEvalFecha').value;
+            const hora = document.getElementById('newEvalHora').value;
+            const nota = document.getElementById('newEvalNota').value.trim();
+            if(!nombre || !fecha) return;
+            const [y, m, d] = fecha.split('-');
+            const dateKey = `${y}-${parseInt(m)-1}-${d}`;
+            const data = getData();
+            data.evaluaciones.push({ nombre, fecha: dateKey, hora, notaObj: nota });
+            saveData(data);
+            document.getElementById('newEvalNombre').value = '';
+            document.getElementById('newEvalFecha').value = '';
+            document.getElementById('newEvalHora').value = '';
+            document.getElementById('newEvalNota').value = '';
+            renderCarrera();
+            renderCalendar();
+        }
+        function deleteEval(index) {
+            const data = getData();
+            data.evaluaciones.splice(index, 1);
+            saveData(data);
+            renderCarrera();
+            renderCalendar();
+        }
+        function addObjCarr() {
+            const input = document.getElementById('newObjCarrInput');
+            const text = input.value.trim();
+            if(!text) return;
+            const data = getData();
+            data.objCarrera.push({ text, done: false });
+            saveData(data);
+            input.value = '';
+            renderCarrera();
+        }
+        function toggleObjCarr(index) {
+            const data = getData();
+            data.objCarrera[index].done = !data.objCarrera[index].done;
+            saveData(data);
+            renderCarrera();
+        }
+        function deleteObjCarr(index) {
+            const data = getData();
+            data.objCarrera.splice(index, 1);
+            saveData(data);
+            renderCarrera();
+        }
+
+        // Modal Materia
+        function openMateriaModal(index) {
+            selectedMateria = index;
+            const data = getData();
+            const m = data.materias[index];
+            document.getElementById('materiaModalTitle').textContent = `🎓 ${m.nombre}`;
+            document.getElementById('materiaProfesor').value = m.profesor || '';
+            document.getElementById('materiaHorario').value = m.horario || '';
+            document.getElementById('materiaProgreso').value = m.progreso || 0;
+            document.getElementById('progVal').textContent = m.progreso || 0;
+            renderMateriaHorariosList();
+            document.getElementById('materiaModal').classList.add('open');
+        }
+        function renderMateriaHorariosList() {
+            const data = getData();
+            const m = data.materias[selectedMateria];
+            const container = document.getElementById('materiaHorariosList');
+            if(!m.horarios || m.horarios.length === 0) {
+                container.innerHTML = '<div style="color:#666;font-size:0.8rem;font-style:italic;">Sin horarios de cursado</div>';
+                return;
+            }
+            container.innerHTML = m.horarios.map((h, i) => `
+                <span class="materia-horario-tag">
+                    ${h.dia} ${h.inicio}-${h.fin}
+                    <button onclick="deleteMateriaHorario(${i})">✕</button>
+                </span>
+            `).join('');
+        }
+        function addMateriaHorario() {
+            const dia = document.getElementById('materiaDia').value;
+            const inicio = document.getElementById('materiaHoraInicio').value;
+            const fin = document.getElementById('materiaHoraFin').value;
+            if(!inicio || !fin) return;
+            const data = getData();
+            if(!data.materias[selectedMateria].horarios) data.materias[selectedMateria].horarios = [];
+            data.materias[selectedMateria].horarios.push({ dia, inicio, fin });
+            saveData(data);
+            document.getElementById('materiaHoraInicio').value = '';
+            document.getElementById('materiaHoraFin').value = '';
+            renderMateriaHorariosList();
+        }
+        function deleteMateriaHorario(index) {
+            const data = getData();
+            data.materias[selectedMateria].horarios.splice(index, 1);
+            saveData(data);
+            renderMateriaHorariosList();
+        }
+        function closeMateriaModal() {
+            document.getElementById('materiaModal').classList.remove('open');
+            selectedMateria = null;
+        }
+        function saveMateria() {
+            const data = getData();
+            data.materias[selectedMateria] = {
+                ...data.materias[selectedMateria],
+                profesor: document.getElementById('materiaProfesor').value,
+                horario: document.getElementById('materiaHorario').value,
+                progreso: parseInt(document.getElementById('materiaProgreso').value) || 0
+            };
+            saveData(data);
+            closeMateriaModal();
+            renderCarrera();
+            renderCalendar();
+        }
+        function deleteMateria() {
+            if(!confirm('¿Seguro que querés borrar esta materia?')) return;
+            const data = getData();
+            data.materias.splice(selectedMateria, 1);
+            saveData(data);
+            closeMateriaModal();
+            renderCarrera();
+            renderCalendar();
+        }
+
+        // ===== EDITOR DE NOTAS =====
+        function execCmd(command, value = null) {
+            document.execCommand(command, false, value);
+            document.getElementById('editorNotas').focus();
+        }
+
+        function openNotasModal(index) {
+            notasMateriaIndex = index;
+            const data = getData();
+            const m = data.materias[index];
+            document.getElementById('notasModalTitle').textContent = `📝 Apuntes de ${m.nombre}`;
+            document.getElementById('editorNotas').innerHTML = m.notas || '<p>Escribí tus apuntes aquí...</p>';
+            document.getElementById('notasModal').classList.add('open');
+            setTimeout(() => document.getElementById('editorNotas').focus(), 100);
+        }
+        function closeNotasModal() {
+            document.getElementById('notasModal').classList.remove('open');
+            notasMateriaIndex = null;
+        }
+        function saveNotasMateria() {
+            const data = getData();
+            data.materias[notasMateriaIndex].notas = document.getElementById('editorNotas').innerHTML;
+            saveData(data);
+            closeNotasModal();
+            renderCarrera();
+        }
+
+        // ===== VOLEY =====
+        function updateSalto(val) {
+            const mts = (val / 100).toFixed(2);
+            document.getElementById('saltoValor').innerHTML = `${mts} <small>mts</small>`;
+            const data = getData();
+            data.salto = parseFloat(mts);
+            saveData(data);
+        }
+
+        function addVolEvento() {
+            const nombre = document.getElementById('newVolEvento').value.trim();
+            const fecha = document.getElementById('newVolFecha').value;
+            const hora = document.getElementById('newVolHora').value;
+            const tipo = document.getElementById('newVolTipo').value;
+            if(!nombre || !fecha) return;
+            const [y, m, d] = fecha.split('-');
+            const dateKey = `${y}-${parseInt(m)-1}-${d}`;
+            const data = getData();
+            data.volEventos.push({ nombre, fecha: dateKey, hora, tipo });
+            saveData(data);
+            document.getElementById('newVolEvento').value = '';
+            document.getElementById('newVolFecha').value = '';
+            document.getElementById('newVolHora').value = '';
+            renderVoley();
+            renderCalendar();
+        }
+
+        function renderVoley() {
+            const data = getData();
+            const partidos = data.volEventos.filter(e => e.tipo === 'partido').length;
+            const entrenos = data.volEventos.filter(e => e.tipo === 'entreno').length;
+            document.getElementById('volPartidos').textContent = partidos;
+            document.getElementById('volEntrenos').textContent = entrenos;
+            document.getElementById('volObjDone').textContent = data.objVoley.filter(o => o.done).length;
+
+            // Salto
+            const saltoVal = data.salto || 2.50;
+            document.getElementById('saltoValor').innerHTML = `${saltoVal.toFixed(2)} <small>mts</small>`;
+            document.getElementById('saltoSlider').value = Math.round(saltoVal * 100);
+
+            // Eventos
+            const eList = document.getElementById('volEventList');
+            if(data.volEventos.length === 0) {
+                eList.innerHTML = '<div class="empty-state">No hay partidos ni entrenos programados.</div>';
+            } else {
+                const sorted = [...data.volEventos].sort((a, b) => new Date(a.fecha) - new Date(b.fecha));
+                eList.innerHTML = sorted.map((e, i) => {
+                    const originalIndex = data.volEventos.indexOf(e);
+                    const [y, m, d] = e.fecha.split('-');
+                    const fechaStr = `${d}/${parseInt(m)+1}/${y}`;
+                    const tipoClass = e.tipo === 'partido' ? 'tipo-partido' : 'tipo-entreno';
+                    const tipoText = e.tipo === 'partido' ? 'PARTIDO' : 'ENTRENO';
+                    const horaBadge = e.hora ? `<span class="hora-badge" style="background:rgba(249,115,22,0.2);color:#fdba74;margin-left:5px;">🕐 ${e.hora}</span>` : '';
+                    return `
+                    <div class="card vol-card">
+                        <div style="display:flex;justify-content:space-between;align-items:start;">
+                            <div>
+                                <span class="date-badge">📅 ${fechaStr}</span>
+                                <span class="tipo-badge ${tipoClass}">${tipoText}</span>
+                                ${horaBadge}
+                                <h3 style="margin-top:4px">${e.nombre}</h3>
+                            </div>
+                            <button onclick="deleteVolEvento(${originalIndex})" style="background:none;border:none;color:#f97316;cursor:pointer;font-size:1.2rem;min-height:44px;min-width:44px;">✕</button>
+                        </div>
+                    </div>
+                `}).join('');
+            }
+
+            // Objetivos Voley con cantidad
+            const oList = document.getElementById('objVolList');
+            if(data.objVoley.length === 0) {
+                oList.innerHTML = '<div class="empty-state">No hay objetivos de voley.</div>';
+            } else {
+                oList.innerHTML = data.objVoley.map((o, i) => `
+                    <div class="objetivo-item ${o.done ? 'done' : ''}">
+                        <input type="checkbox" ${o.done ? 'checked' : ''} onchange="toggleObjVol(${i})">
+                        <span style="flex:1">${o.text}</span>
+                        <div class="obj-cantidad">
+                            <input type="number" value="${o.valor || ''}" placeholder="0"
+                                   onchange="updateObjVolValor(${i}, this.value)">
+                            <select onchange="updateObjVolUnidad(${i}, this.value)">
+                                <option value="kg" ${o.unidad==='kg'?'selected':''}>kg</option>
+                                <option value="mts" ${o.unidad==='mts'?'selected':''}>mts</option>
+                            </select>
+                        </div>
+                        <button onclick="deleteObjVol(${i})" style="background:none;border:none;color:#f97316;cursor:pointer;margin-left:4px;min-height:36px;min-width:36px;">✕</button>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function deleteVolEvento(index) {
+            const data = getData();
+            data.volEventos.splice(index, 1);
+            saveData(data);
+            renderVoley();
+            renderCalendar();
+        }
+
+        function addObjVol() {
+            const text = document.getElementById('newObjVolInput').value.trim();
+            const valor = document.getElementById('newObjVolValor').value;
+            const unidad = document.getElementById('newObjVolUnidad').value;
+            if(!text) return;
+            const data = getData();
+            data.objVoley.push({ text, done: false, valor: valor || '', unidad });
+            saveData(data);
+            document.getElementById('newObjVolInput').value = '';
+            document.getElementById('newObjVolValor').value = '';
+            renderVoley();
+        }
+        function toggleObjVol(index) {
+            const data = getData();
+            data.objVoley[index].done = !data.objVoley[index].done;
+            saveData(data);
+            renderVoley();
+        }
+        function deleteObjVol(index) {
+            const data = getData();
+            data.objVoley.splice(index, 1);
+            saveData(data);
+            renderVoley();
+        }
+        function updateObjVolValor(index, valor) {
+            const data = getData();
+            data.objVoley[index].valor = valor;
+            saveData(data);
+        }
+        function updateObjVolUnidad(index, unidad) {
+            const data = getData();
+            data.objVoley[index].unidad = unidad;
+            saveData(data);
+        }
+
+        // ===== INICIO =====
+        renderCalendar();
+
+        document.addEventListener('keydown', e => {
+            if(e.key === 'Escape') { closeModal(); closeMateriaModal(); closeHorarioModal(); closeNotasModal(); }
+        });
+        ['dayModal', 'materiaModal', 'horarioModal', 'notasModal'].forEach(id => {
+            document.getElementById(id).addEventListener('click', e => {
+                if(e.target.id === id) {
+                    if(id === 'dayModal') closeModal();
+                    if(id === 'materiaModal') closeMateriaModal();
+                    if(id === 'horarioModal') closeHorarioModal();
+                    if(id === 'notasModal') closeNotasModal();
+                }
+            });
+        });
+    </script>
+</body>
+</html>
